@@ -1,0 +1,759 @@
+{
+  "name": "checkpoint4_thomas_muguel_cerutti",
+  "nodes": [
+    {
+      "parameters": {
+        "color": 4,
+        "width": 470,
+        "height": 300,
+        "content": "## 1 · Credenciales OAuth2 (semáforo en verde)\nAbrí cada nodo y en **Credential** elegí *Create new* → autorizá con OAuth2.\n\n**Gmail** → credencial `Gmail OAuth2`\nEn Google Cloud › Pantalla de consentimiento habilitá SOLO:\n`gmail.readonly` (leer) + `gmail.compose` (borradores).\n**NO agregues `gmail.send`**: el envío queda en manos humanas.\n\n**HubSpot** → credencial `HubSpot OAuth2`\nScopes mínimos: `crm.objects.contacts.read` + `crm.objects.contacts.write`.\n\n**Slack** → credencial `Slack OAuth2`\nScope mínimo del bot: `chat:write` (+ `chat:write.public` si el bot no está en el canal).\n\n**Google Gemini** → credencial `Google Gemini (PaLM) Api`\nPegá la API key de Google AI Studio en el campo de la credencial.\nLas credenciales NO viajan dentro de este archivo: n8n las guarda cifradas\nen su propio almacén y al exportar solo salen las referencias.\n\nPrincipio de mínimo privilegio: ningún scope de borrado, ni de envío, ni de lectura de otros objetos del CRM."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -230
+      ],
+      "id": "1a50a955-5064-47b1-9c63-7a9dab03b28f",
+      "name": "Nota · Credenciales"
+    },
+    {
+      "parameters": {
+        "color": 3,
+        "width": 470,
+        "height": 300,
+        "content": "## 2 · IF inmediatamente posterior al trigger\n**IF · Filtro Anti-Bucle** escanea el payload y corta el bucle infinito de auto-respuestas.\n\nCondiciones (AND, string, `notContains`, case-insensitive):\n`Auto-reply` · `Automatic reply` · `Out of office` ·\n`Fuera de la oficina` · `Undeliverable` en el asunto,\ny `no-reply` · `noreply@` · `mailer-daemon` en el remitente.\n\n**TRUE** → correo humano legítimo, sigue el flujo.\n**FALSE** → NoOp: se descarta sin escribir en ningún sistema.\n\nSin este nodo, la respuesta automática del cliente vuelve a disparar el trigger y el workflow se retroalimenta al infinito."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -230
+      ],
+      "id": "92cfb824-7e6c-4b63-b52b-ade266c7f468",
+      "name": "Nota · Anti-bucle"
+    },
+    {
+      "parameters": {
+        "color": 5,
+        "width": 470,
+        "height": 300,
+        "content": "## 3 · Gobernanza: solo borrador\nEl **AI Agent** redacta la respuesta, pero el nodo Gmail está configurado con\n`Resource: Draft` + `Operation: Create` — **nunca** `Send`.\n\nEl mensaje queda en la bandeja de borradores esperando aprobación humana.\nEsa es la barrera **Human-in-the-loop** obligatoria: la IA propone, la persona emite.\n\nEl agente además marca `[REVISAR]` cuando le falta información en vez de inventar datos de pedidos o plazos."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        360,
+        -230
+      ],
+      "id": "fd04ea15-fa63-4dc2-b50e-21c8f26acd53",
+      "name": "Nota · Human in the loop"
+    },
+    {
+      "parameters": {
+        "color": 6,
+        "width": 620,
+        "height": 300,
+        "content": "## 4 · Fuente única de verdad + payload limpio\n**Lookup antes de Create (Error 409):** `HubSpot · Buscar Contacto` corre SIEMPRE antes de crear.\nTiene *Always Output Data* en ON para que la ausencia de resultados no corte la ejecución.\n`IF · ¿Contacto Existe?` bifurca: si hay `id` → NoOp (no duplica); si no hay → `Create/Update`.\n\n**Payload liviano hacia Slack:** `Sanitizar Payload Slack` es un nodo Set con\n*Include Other Fields* en OFF y *Include Binary File* en OFF: descarta adjuntos, HTML crudo y\nheaders, y trunca el extracto de la IA a 280 caracteres. A Slack solo viaja un string plano."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        860,
+        -230
+      ],
+      "id": "287258c0-e5cd-4b5d-9892-a494e98308af",
+      "name": "Nota · CRM y payload"
+    },
+    {
+      "parameters": {
+        "color": 7,
+        "width": 1090,
+        "height": 190,
+        "content": "## 5 · Test de regresión y entrega\n1. Cargá las 4 credenciales y verificá el semáforo verde en cada nodo.\n2. En `Slack · Notificar Operaciones` cambiá `#soporte-operaciones` por tu canal real.\n3. Mandate un mail de prueba a la casilla conectada y ejecutá **Test step** nodo por nodo (o *Execute Workflow* completo).\n4. Probá el caso negativo: mandá un mail con asunto `Auto-reply: fuera de la oficina` → debe salir por la rama FALSE.\n5. Probá el caso 409: ejecutá dos veces con el mismo remitente → la segunda vez debe caer en `NoOp · Contacto Ya Existe`.\n6. Exportá con **Download**: el archivo ya sale como `checkpoint4_thomas_muguel_cerutti.json`.\n\n**Nota técnica:** `HubSpot · Crear Contacto` usa `$('Preparar Datos Salida').first()` porque el ítem vacío que genera *Always Output Data* rompe el emparejamiento de ítems (`.item`). Para lotes de varios mails simultáneos se resolvería con un nodo Merge."
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        640
+      ],
+      "id": "0c252c80-a536-4c2a-b4c8-634fccd28898",
+      "name": "Nota · Test y export"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": true,
+        "filters": {
+          "readStatus": "unread",
+          "labelIds": [
+            "INBOX"
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -620,
+        320
+      ],
+      "id": "d816d891-4f09-425a-be28-2421ce3ace61",
+      "name": "Gmail Trigger · Casilla Soporte",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REEMPLAZAR_GMAIL",
+          "name": "Gmail OAuth2 — soporte"
+        }
+      },
+      "notes": "Lectura (pasado): solo INBOX no leídos",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "87d9e162-4f4e-4247-9197-dbf15b2c7637",
+              "leftValue": "={{ ($json.subject || $json.headers?.subject || '').toString() }}",
+              "rightValue": "auto-reply",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "7c30ee60-4cf5-4b1e-96a8-9eb2b229973f",
+              "leftValue": "={{ ($json.subject || $json.headers?.subject || '').toString() }}",
+              "rightValue": "automatic reply",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "956a7262-b743-492d-b66a-1e5856793ff6",
+              "leftValue": "={{ ($json.subject || $json.headers?.subject || '').toString() }}",
+              "rightValue": "out of office",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "1f79e790-22d6-496a-b61c-2361e83d3d19",
+              "leftValue": "={{ ($json.subject || $json.headers?.subject || '').toString() }}",
+              "rightValue": "fuera de la oficina",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "657bb0bf-0531-4a95-a1bc-de5ab4bc6ceb",
+              "leftValue": "={{ ($json.subject || $json.headers?.subject || '').toString() }}",
+              "rightValue": "undeliverable",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "b68741a7-f2cb-438f-a936-6f1ea82c7ed0",
+              "leftValue": "={{ ($json.from?.text || $json.from?.value?.[0]?.address || $json.headers?.from || $json.from || '').toString() }}",
+              "rightValue": "no-reply",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "11684263-f1cc-41c6-812f-01056f364216",
+              "leftValue": "={{ ($json.from?.text || $json.from?.value?.[0]?.address || $json.headers?.from || $json.from || '').toString() }}",
+              "rightValue": "noreply@",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "f716ea92-915f-46d5-abd9-f89922f899ef",
+              "leftValue": "={{ ($json.from?.text || $json.from?.value?.[0]?.address || $json.headers?.from || $json.from || '').toString() }}",
+              "rightValue": "mailer-daemon",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -380,
+        320
+      ],
+      "id": "339766e4-e80c-4c4a-a76b-29fd3f87ed32",
+      "name": "IF · Filtro Anti-Bucle",
+      "notes": "Corta el bucle infinito de auto-respuestas",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        520
+      ],
+      "id": "dfeec12b-bbbf-405d-b1ba-bb2dd3de7575",
+      "name": "NoOp · Descartado Auto-Reply",
+      "notes": "Rama FALSE: no escribe en ningún sistema",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f7f4fd28-6c81-4b2a-ba9a-bee071c9b489",
+              "name": "email_remitente",
+              "type": "string",
+              "value": "={{ ($json.from?.value?.[0]?.address || $json.from?.text || $json.headers?.from || $json.from || '').toString().match(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/)?.[0] || '' }}"
+            },
+            {
+              "id": "ad3a97b9-1018-4c70-8571-a82522c180aa",
+              "name": "nombre_remitente",
+              "type": "string",
+              "value": "={{ ($json.from?.value?.[0]?.name || ($json.from?.text || '').split('<')[0] || '').toString().replace(/\"/g,'').trim().split(' ')[0] || 'Cliente' }}"
+            },
+            {
+              "id": "39b5547f-b67b-4468-873a-fab4314d54e7",
+              "name": "apellido_remitente",
+              "type": "string",
+              "value": "={{ (($json.from?.value?.[0]?.name || ($json.from?.text || '').split('<')[0] || '').toString().replace(/\"/g,'').trim().split(' ').slice(1).join(' ')) || '' }}"
+            },
+            {
+              "id": "e53842a5-8dae-4474-9c7d-9683a0fbbef7",
+              "name": "asunto",
+              "type": "string",
+              "value": "={{ ($json.subject || $json.headers?.subject || '(sin asunto)').toString().slice(0, 200) }}"
+            },
+            {
+              "id": "4e2d11a7-f226-4ec2-abc1-be3b9aa13b8c",
+              "name": "cuerpo",
+              "type": "string",
+              "value": "={{ ($json.text || $json.snippet || '').toString().replace(/\\s+/g,' ').slice(0, 3000) }}"
+            },
+            {
+              "id": "d4187aab-75f6-401c-880c-0e039c3a2c0c",
+              "name": "thread_id",
+              "type": "string",
+              "value": "={{ $json.threadId || '' }}"
+            },
+            {
+              "id": "96721cb9-019f-4856-9b6d-b79d5feecdb4",
+              "name": "message_id",
+              "type": "string",
+              "value": "={{ $json.id || '' }}"
+            },
+            {
+              "id": "4b2b2aa5-0770-44e7-b141-d64f4370e8a5",
+              "name": "recibido_en",
+              "type": "string",
+              "value": "={{ $now.setZone('America/Argentina/Buenos_Aires').toISO() }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "includeBinary": false
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -140,
+        240
+      ],
+      "id": "ff973b76-1665-4bca-b912-51c1a97a31b9",
+      "name": "Normalizar Email",
+      "notes": "Contrato de datos limpio · sin binarios",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Redactá la respuesta de soporte para este correo.\n\nDe: {{ $json.nombre_remitente }} <{{ $json.email_remitente }}>\nAsunto: {{ $json.asunto }}\n\nCuerpo del mensaje:\n{{ $json.cuerpo }}",
+        "options": {
+          "systemMessage": "Sos el agente de soporte de primer nivel de una tienda online. Redactás la respuesta que un humano va a revisar antes de enviar.\n\nREGLAS\n- Español rioplatense, tono cordial y directo. Máximo 150 palabras.\n- Texto plano listo para pegar en un mail: sin markdown, sin asteriscos, sin encabezados.\n- Abrís saludando por el nombre y cerrás con 'Equipo de Soporte'.\n- NUNCA inventás números de pedido, plazos de entrega, montos ni políticas. Si te falta un dato, escribís [REVISAR: dato faltante] en ese punto.\n- No prometés reintegros ni excepciones comerciales: derivás la decisión al equipo.\n- Cerrás siempre con el próximo paso concreto."
+        },
+        "agent": "toolsAgent"
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        100,
+        240
+      ],
+      "id": "9abe4e94-a887-4a60-8410-e7e2dffa8edc",
+      "name": "Redactor IA",
+      "notes": "Genera la propuesta de respuesta",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        120,
+        440
+      ],
+      "id": "17203229-1179-45f8-a227-eca9fdc7d11c",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "REEMPLAZAR_GEMINI",
+          "name": "Google Gemini (PaLM) Api account"
+        }
+      },
+      "notes": "Pega tu API key en la credencial, no en el JSON",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "=Re: {{ $('Normalizar Email').item.json.asunto }}",
+        "emailType": "text",
+        "message": "={{ $json.output }}",
+        "options": {
+          "sendTo": "={{ $('Normalizar Email').item.json.email_remitente }}",
+          "threadId": "={{ $('Normalizar Email').item.json.thread_id }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        400,
+        240
+      ],
+      "id": "e7768bbd-498a-47d4-8ad2-e22800198c70",
+      "name": "Gmail · Crear Borrador",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REEMPLAZAR_GMAIL",
+          "name": "Gmail OAuth2 — soporte"
+        }
+      },
+      "notes": "Escritura (futuro): SOLO Draft, nunca Send",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "728c68e8-6009-46ac-bae6-6d781bab945a",
+              "name": "email_remitente",
+              "type": "string",
+              "value": "={{ $('Normalizar Email').item.json.email_remitente }}"
+            },
+            {
+              "id": "68597b27-346d-45c4-94e7-3a3f209650d3",
+              "name": "nombre",
+              "type": "string",
+              "value": "={{ $('Normalizar Email').item.json.nombre_remitente }}"
+            },
+            {
+              "id": "7a2b139c-8774-4cd5-9287-c705cbec8f08",
+              "name": "apellido",
+              "type": "string",
+              "value": "={{ $('Normalizar Email').item.json.apellido_remitente }}"
+            },
+            {
+              "id": "1f5d52fd-a1cb-4c6d-b1aa-5d5cda60e935",
+              "name": "asunto",
+              "type": "string",
+              "value": "={{ $('Normalizar Email').item.json.asunto }}"
+            },
+            {
+              "id": "5b06cbb9-1158-4a9e-bcab-2d2a84fb51e3",
+              "name": "empresa_dominio",
+              "type": "string",
+              "value": "={{ ($('Normalizar Email').item.json.email_remitente || '').split('@')[1] || '' }}"
+            },
+            {
+              "id": "af86987f-395a-46d0-9198-3846a930bc7a",
+              "name": "respuesta_ia",
+              "type": "string",
+              "value": "={{ $('Redactor IA').item.json.output }}"
+            },
+            {
+              "id": "d61fa5a8-f0ee-4de7-9fdc-06581c5f3d20",
+              "name": "borrador_id",
+              "type": "string",
+              "value": "={{ $json.id || $json.message?.id || '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "includeBinary": false
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        640,
+        240
+      ],
+      "id": "f12d0a1d-7601-409e-a7cf-8527f627d592",
+      "name": "Preparar Datos Salida",
+      "notes": "Descarta binarios y HTML crudo",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8315c56a-8fd4-435d-8779-3c9ccffe5f95",
+              "name": "mensaje_slack",
+              "type": "string",
+              "value": "=:incoming_envelope: *Nuevo caso de soporte*\n*De:* {{ $json.nombre }} <{{ $json.email_remitente }}>\n*Asunto:* {{ ($json.asunto || '').toString().slice(0, 120) }}\n*Borrador de la IA:* {{ ($json.respuesta_ia || '').toString().replace(/\\s+/g, ' ').slice(0, 280) }}…\n:lock: Guardado como borrador en Gmail. Requiere aprobación humana antes de enviarse."
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {
+          "includeBinary": false
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        120
+      ],
+      "id": "ccf81c90-0c77-4123-8ce1-962e9052e506",
+      "name": "Sanitizar Payload Slack",
+      "notes": "Un único string plano · máx. 280 chars",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#soporte-operaciones",
+          "mode": "name"
+        },
+        "text": "={{ $json.mensaje_slack }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1140,
+        120
+      ],
+      "id": "27b39874-66f0-49e6-98d2-df267be8f659",
+      "name": "Slack · Notificar Operaciones",
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "REEMPLAZAR_SLACK",
+          "name": "Slack OAuth2 — operaciones"
+        }
+      },
+      "notes": "Scope mínimo: chat:write",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "contact",
+        "operation": "search",
+        "returnAll": false,
+        "limit": 1,
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email",
+                    "operator": "EQ",
+                    "value": "={{ $json.email_remitente }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [
+        900,
+        400
+      ],
+      "id": "40da78a1-57f2-42fe-be80-e696dc735072",
+      "name": "HubSpot · Buscar Contacto",
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "REEMPLAZAR_HUBSPOT",
+          "name": "HubSpot OAuth2 — CRM"
+        }
+      },
+      "alwaysOutputData": true,
+      "notes": "Lookup previo · evita el Error 409",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f427b828-c2b0-44cb-a1b1-0fd8643eef8f",
+              "leftValue": "={{ ($json.id || $json.vid || '').toString() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1140,
+        400
+      ],
+      "id": "23c88bd7-eafd-49e3-9499-1b3ef1b4bdf0",
+      "name": "IF · ¿Contacto Existe?",
+      "notes": "Compuerta de deduplicación",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        300
+      ],
+      "id": "e7228857-e631-457b-8b8f-5448967edfeb",
+      "name": "NoOp · Contacto Ya Existe",
+      "notes": "TRUE: no se crea nada",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "contact",
+        "operation": "upsert",
+        "email": "={{ $('Preparar Datos Salida').first().json.email_remitente }}",
+        "additionalFields": {
+          "firstName": "={{ $('Preparar Datos Salida').first().json.nombre }}",
+          "lastName": "={{ $('Preparar Datos Salida').first().json.apellido }}",
+          "companyName": "={{ $('Preparar Datos Salida').first().json.empresa_dominio }}",
+          "message": "={{ 'Alta automática desde casilla de soporte. Asunto: ' + $('Preparar Datos Salida').first().json.asunto }}"
+        }
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.1,
+      "position": [
+        1380,
+        500
+      ],
+      "id": "dc348115-d30e-4355-89ca-9ffc411a8cc7",
+      "name": "HubSpot · Crear Contacto",
+      "credentials": {
+        "hubspotOAuth2Api": {
+          "id": "REEMPLAZAR_HUBSPOT",
+          "name": "HubSpot OAuth2 — CRM"
+        }
+      },
+      "notes": "FALSE: alta única del contacto",
+      "notesInFlow": true
+    }
+  ],
+  "connections": {
+    "Gmail Trigger · Casilla Soporte": {
+      "main": [
+        [
+          {
+            "node": "IF · Filtro Anti-Bucle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · Filtro Anti-Bucle": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "NoOp · Descartado Auto-Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Email": {
+      "main": [
+        [
+          {
+            "node": "Redactor IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Redactor IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redactor IA": {
+      "main": [
+        [
+          {
+            "node": "Gmail · Crear Borrador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail · Crear Borrador": {
+      "main": [
+        [
+          {
+            "node": "Preparar Datos Salida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Datos Salida": {
+      "main": [
+        [
+          {
+            "node": "Sanitizar Payload Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HubSpot · Buscar Contacto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitizar Payload Slack": {
+      "main": [
+        [
+          {
+            "node": "Slack · Notificar Operaciones",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot · Buscar Contacto": {
+      "main": [
+        [
+          {
+            "node": "IF · ¿Contacto Existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF · ¿Contacto Existe?": {
+      "main": [
+        [
+          {
+            "node": "NoOp · Contacto Ya Existe",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HubSpot · Crear Contacto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}
